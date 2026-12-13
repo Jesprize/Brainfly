@@ -1,0 +1,26 @@
+{
+  "name": "world",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node scripts/check-navigation.mjs && node scripts/check-integrity.mjs",
+    "dev": "NODE_USE_ENV_PROXY=1 node server.mjs --dev",
+    "build": "next build --webpack",
+    "start": "node server.mjs",
+    "experiment": "node scripts/experiment.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "suncalc": "^1.9.0",
+    "three": "^0.187.0"
+  }
+}

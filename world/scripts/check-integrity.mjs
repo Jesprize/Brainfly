@@ -1,0 +1,35 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {archive} from '../ecosystem/archive.mjs';
+import {createWorld,advance,createFly} from '../ecosystem/life.mjs';
+import {transfer,treasury} from '../ecosystem/finance.mjs';
+import {develop} from '../ecosystem/development.mjs';
+import {execFileSync} from 'node:child_process';
+const world=createWorld();advance(world,.25,false);
+const f=world.flies[0],kid=createFly('Test egg',f,world.flies[1]);
+for(const stage of ['egg','larva','pupa']){
+ assert.equal(kid.stage,stage);
+ while(kid.stage===stage)develop(kid,world,.25);
+}
+assert.equal(kid.stage,'adult');assert.deepEqual(kid.parents,[f.id,world.flies[1].id]);
+assert(!transfer(world,f,treasury(world),999,'Impossible'));
+const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE state(id INTEGER PRIMARY KEY,body TEXT)');
+const save=archive(db,world);
+assert.throws(()=>save(()=>{throw Error('Injected rollback')}));
+assert.equal(db.prepare('SELECT count(*) n FROM ledger').get().n,0);
+save();const n=db.prepare('SELECT count(*) n FROM ledger').get().n;assert(n>0);
+const restored=JSON.parse(db.prepare('SELECT body FROM state').get().body);archive(db,restored)();
+assert.equal(db.prepare('SELECT count(*) n FROM ledger').get().n,n);
+const run=()=>execFileSync(process.execPath,['scripts/experiment.mjs','--ticks','800','--seed','18'],{encoding:'utf8'});
+assert.equal(run(),run());console.log('Verified developmental stages, ancestry, financial constraints, rollback, restore and seeded repeatability.');
+const {ownership}=await import('../ecosystem/ownership.mjs');
+const identity=ownership(db),email='owner@example.test',code=identity.issue(email);
+assert.throws(()=>identity.verify(email,'invalid',null));
+const session=identity.verify(email,code,null);
+const {createHash}=await import('node:crypto');
+assert(identity.resolve(createHash('sha256').update(session).digest('hex')));
+assert.equal(identity.resolve('unissued'),undefined);assert.throws(()=>identity.verify(email,code,null));
+const {relocate,frontier}=await import('../ecosystem/regions.mjs');
+world.materials=4;f.wallet=16;f.goal={region:frontier[0].name};relocate(world,f);relocate(world,f);
+assert.equal(world.regions.length,1);assert.equal(world.materials,0);assert.equal(f.wallet,0);
+console.log('Verified one-use identity challenge and resource-backed settlement creation.');
