@@ -68,7 +68,7 @@ const server=createServer(async(req,res)=>{
      try{
        if(!req.headers['content-type']?.startsWith('application/json'))throw Error('Send JSON');
        let raw='',size=0;
-       for await(const chunk of req){size+=chunk.length;if(size>211000)throw Error('Picture is too large');raw+=chunk}
+       for await(const chunk of req){size+=chunk.length;if(size>1024)throw Error('Only built-in fly presets are allowed');raw+=chunk}
        appearance=parseAppearance(JSON.parse(raw));
      }catch(error){res.writeHead(400).end(JSON.stringify({error:error.message}));return}
    }
@@ -106,7 +106,17 @@ const server=createServer(async(req,res)=>{
  const key=token?createHash('sha256').update(token).digest('hex'):null;
  const requested=req.headers['x-fly-name'];
  const name=requested?decodeURIComponent(requested).trim().slice(0,36):'Resident '+(key?.slice(0,5)??'');
- const result=await requestWorker(registering?'register':'read',key,name||'Resident',{session,personality:req.headers['x-fly-personality']});
+ let initialAppearance,avatarGender;
+ if(registering){
+   const incoming={color:req.headers['x-fly-color']??'classic',hair:req.headers['x-fly-hair']??'none',outfit:req.headers['x-fly-outfit']??'none'};
+   try{initialAppearance=parseAppearance(incoming)}
+   catch(error){res.writeHead(400).end(JSON.stringify({error:error.message}));return}
+   avatarGender=req.headers['x-fly-gender'];
+   if((google||avatarGender!==undefined)&&!['male','female'].includes(avatarGender)){
+     res.writeHead(400).end(JSON.stringify({error:'Choose male or female for your fly'}));return;
+   }
+ }
+ const result=await requestWorker(registering?'register':'read',key,name||'Resident',{session,personality:req.headers['x-fly-personality'],initialAppearance,avatarGender});
  if(registering)res.setHeader('Set-Cookie','bf_owner='+token+'; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000'+(req.headers['x-forwarded-proto']==='https'?'; Secure':''));
  res.end(JSON.stringify(result));
  }catch(error){res.writeHead(503).end(JSON.stringify({error:error.message}))}

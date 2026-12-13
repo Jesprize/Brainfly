@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useState} from 'react';
 import {personalities} from '../ecosystem/personality.mjs';
-import {flyColors} from '../ecosystem/appearance.mjs';
+import {appearancePresets,flyColors,flyOutfits} from '../ecosystem/appearance.mjs';
 
 export const graphics={
  low:{label:'Low',dpr:[.7,.85],texture:false,filter:1,glow:false},
@@ -41,6 +41,23 @@ export function Settings({preferences,update,reset,close}){
    <button className="panel-action" onClick={reset}>Reset to defaults</button>
  </aside>;
 }
+export function StyleFields({appearance,disabled=false,onChange}){
+ return <><svg className="fly-style-preview" viewBox="0 0 120 87" role="img" aria-label="Your fly’s preset preview">
+   <ellipse cx="36" cy="45" rx="20" ry="11" transform="rotate(-29 36 45)" fill={flyColors[appearance.color].wings}/>
+   <ellipse cx="84" cy="45" rx="20" ry="11" transform="rotate(29 84 45)" fill={flyColors[appearance.color].wings}/>
+   <ellipse cx="60" cy="54" rx="18" ry="23" fill={flyColors[appearance.color].body}/>
+   {appearance.outfit!=='none'&&<path d={appearance.outfit==='scarf'?'M44 47h32v6h-5v14h-6V53H44z':appearance.outfit==='apron'?'M53 49h14l6 22H47z':'M44 50h12v25q-13-2-15-15zm32 0H64v25q13-2 15-15z'} fill={flyOutfits[appearance.outfit].color}/>}
+   <circle cx="50" cy="36" r="12" fill="#9a473a"/><circle cx="70" cy="36" r="12" fill="#9a473a"/>
+   <circle cx="47" cy="34" r="2.5" fill="#fff1d8"/><circle cx="67" cy="34" r="2.5" fill="#fff1d8"/>
+   {appearance.hair!=='none'&&<path d={appearance.hair==='tuft'?'M53 27Q51 9 60 12Q72 9 67 27Z':appearance.hair==='quiff'?'M49 28Q51 11 72 12L65 28Z':'M48 27L49 13L56 24L61 10L65 24L74 15L72 27Z'} fill="#50362f"/>}
+ </svg>
+ {Object.entries({color:'Body color',hair:'Hairstyle',outfit:'Outfit'}).map(([key,label])=><div key={key}>
+   <label htmlFor={'fly-style-'+key}>{label}</label>
+   <select id={'fly-style-'+key} value={appearance[key]} disabled={disabled} onChange={e=>onChange(key,e.target.value)}>
+     {Object.entries(appearancePresets[key]).map(([value,item])=><option key={value} value={value}>{item.label}</option>)}
+   </select>
+ </div>)}</>;
+}
 function FlyAppearance(){
  const [appearance,set]=useState(null),[busy,working]=useState(false),[message,notice]=useState('');
  async function request(update){
@@ -60,28 +77,10 @@ function FlyAppearance(){
    catch(e){notice(e.message)}
    finally{working(false)}
  }
- async function picture(file){
-   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>5000000)throw Error('Choose a PNG, JPEG or WebP under 5 MB');
-   const bitmap=await createImageBitmap(file);
-   try{
-     const image=document.createElement('canvas');image.width=image.height=192;
-     const ctx=image.getContext('2d');const side=Math.min(bitmap.width,bitmap.height);
-     ctx.drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,192,192);
-     return {portrait:image.toDataURL('image/png')};
-   }finally{bitmap.close()}
- }
  return <section>
    <h3>Fly appearance</h3>
-   {appearance&&<>
-    {appearance.portrait&&<img className="fly-portrait" src={appearance.portrait} width="64" height="64" alt="Your fly’s profile picture"/>}
-    <label htmlFor="fly-portrait">Private profile picture</label>
-    <input id="fly-portrait" type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)change(()=>picture(file));e.target.value=''}}/>
-    {appearance.portrait&&<button className="panel-action" disabled={busy} onClick={()=>change(()=>({portrait:null}))}>Remove picture</button>}
-    <label htmlFor="fly-color">Fly color in the town</label>
-    <select id="fly-color" value={appearance.color} disabled={busy} onChange={e=>{const color=e.target.value;change(()=>({color}))}}>
-      {Object.entries(flyColors).map(([key,color])=><option key={key} value={key}>{color.label}</option>)}
-    </select>
-   </>}
+   <p>Make your fly your own with styles from Crumb Corner.</p>
+   {appearance&&<StyleFields appearance={appearance} disabled={busy} onChange={(key,next)=>change(()=>({[key]:next}))}/>}
    {message&&<p role="status">{message}</p>}
  </section>;
 }

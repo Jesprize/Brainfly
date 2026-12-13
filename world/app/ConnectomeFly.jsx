@@ -1,11 +1,13 @@
 'use client';
-import {flyColors} from '../ecosystem/appearance.mjs';
+import {defaultAppearance,flyColors,flyOutfits} from '../ecosystem/appearance.mjs';
 import {useRef,useLayoutEffect} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {clear} from '../ecosystem/clearance.mjs';
 import {Html} from '@react-three/drei';
 export default function ConnectomeFly({fly,inspect,hideLabel=false}){
- const palette=flyColors[fly.color]??flyColors.classic;
+ const {color,hair,outfit}=fly.appearance??defaultAppearance;
+ const palette=flyColors[color]??flyColors.classic;
+ const fabric=flyOutfits[outfit]?.color;
  const body=useRef(),leftWing=useRef(),rightWing=useRef();
  const clock=useRef(null);
  useLayoutEffect(()=>{
@@ -41,5 +43,11 @@ export default function ConnectomeFly({fly,inspect,hideLabel=false}){
  <mesh position={[0,-.14,.037]}><boxGeometry args={[.055,.035,.11]}/><meshLambertMaterial color="#594533"/></mesh></group>)}
  <mesh scale={[.16,.15,.31]}><icosahedronGeometry args={[1,1]}/><meshLambertMaterial color={palette.body}/></mesh>
  {[-1,1].map(side=><group key={side}><mesh ref={side<0?leftWing:rightWing} position={[side*.19,.13,-.04]} scale={[.21,.035,.27]}><icosahedronGeometry args={[1,0]}/><meshLambertMaterial color={palette.wings}/></mesh><mesh position={[side*.09,.05,.2]}><sphereGeometry args={[.09,7,5]}/><meshLambertMaterial color="#ab493a"/></mesh></group>)}
+ {hair==='tuft'&&<mesh position={[0,.164,.177]} scale={[.067,.071,.058]}><icosahedronGeometry args={[1,0]}/><meshLambertMaterial color="#50362f"/></mesh>}
+ {hair==='quiff'&&<mesh position={[-.032,.167,.18]} rotation={[.18,0,-.45]} scale={[.09,.049,.061]}><icosahedronGeometry args={[1,0]}/><meshLambertMaterial color="#563933"/></mesh>}
+ {hair==='spikes'&&[-.055,0,.055].map((x,i)=><mesh key={x} position={[x,.17+(i===1?.023:0),.18]} rotation={[.08,0,-x*5]}><coneGeometry args={[.033,.098,5]}/><meshLambertMaterial color="#563933"/></mesh>)}
+ {outfit==='scarf'&&<group position={[0,.02,.118]}><mesh rotation={[Math.PI/2,0,0]}><torusGeometry args={[.117,.021,5,14]}/><meshLambertMaterial color={fabric}/></mesh><mesh position={[.114,-.036,-.023]} rotation={[.15,.3,.45]}><boxGeometry args={[.036,.095,.031]}/><meshLambertMaterial color={fabric}/></mesh></group>}
+ {outfit==='apron'&&<mesh position={[0,-.048,.264]} rotation={[.12,0,0]}><boxGeometry args={[.152,.121,.035]}/><meshLambertMaterial color={fabric}/></mesh>}
+ {outfit==='jacket'&&<mesh position={[0,-.043,-.095]} scale={[.171,.115,.195]}><icosahedronGeometry args={[1,1]}/><meshLambertMaterial color={fabric}/></mesh>}
  {!hideLabel&&<Html position={[0,.52,0]} center zIndexRange={[9,8]}><button className="place" onClick={inspect}>{fly.name}</button></Html>}</group>;
 }

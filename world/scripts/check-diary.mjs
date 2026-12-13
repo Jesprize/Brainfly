@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {createHash} from 'node:crypto';
+import {parseAppearance} from '../ecosystem/appearance.mjs';
 import {ownership} from '../ecosystem/ownership.mjs';
 import {googleOptions,beginGoogle,finishGoogle} from '../ecosystem/google.mjs';
 import {readDiary,markDiary,recordDiary} from '../ecosystem/diary.mjs';
@@ -35,3 +36,8 @@ recordStandout(town,{name:'Guest private',privateOwner:true},'craft','Built a pr
 recordStandout(town,{name:'Public resident'},'land','Reported a housing shortage',1000);
 assert.deepEqual(todaysStandouts(town,1000).map(e=>e.name),['Public resident']);
 assert.equal(todaysStandouts(town,86401000).length,0);
+
+assert.deepEqual(parseAppearance({hair:'quiff',outfit:'apron'}),{hair:'quiff',outfit:'apron'});
+assert.throws(()=>parseAppearance({portrait:'data:image/png;base64,AAAA'}));
+assert.throws(()=>parseAppearance({hair:'not-a-preset'}));
+assert.throws(()=>parseAppearance({outfit:'constructor'}));

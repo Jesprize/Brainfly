@@ -2,7 +2,7 @@ import {todaysStandouts} from './standouts.mjs';
 import {googleOptions} from './google.mjs';
 import {readDiary,markDiary,recordDiary} from './diary.mjs';
 import {applyPersonality} from './personality.mjs';
-import {ownsAppearance} from './appearance.mjs';
+import {ownsAppearance,defaultAppearance} from './appearance.mjs';
 import {ownership} from './ownership.mjs';
 import {archive,observe} from './archive.mjs';
 import {parentPort} from 'node:worker_threads';
@@ -19,10 +19,9 @@ const dir=process.env.BRAINFLY_DATA_DIR||'data';
 mkdirSync(dir,{recursive:true});
 const db=new DatabaseSync(join(dir,'ecosystem.sqlite'));
 db.exec('PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY, body TEXT); CREATE TABLE IF NOT EXISTS owners(token TEXT PRIMARY KEY, fly TEXT)');
-db.exec("CREATE TABLE IF NOT EXISTS fly_appearance (fly TEXT PRIMARY KEY, color TEXT NOT NULL, portrait TEXT)");
-const readAppearance=db.prepare('SELECT color,portrait FROM fly_appearance WHERE fly=?');
-const readColor=db.prepare('SELECT color FROM fly_appearance WHERE fly=?');
-const saveAppearance=db.prepare('INSERT OR REPLACE INTO fly_appearance(fly,color,portrait) VALUES (?,?,?)');
+db.exec('CREATE TABLE IF NOT EXISTS fly_style (fly TEXT PRIMARY KEY, color TEXT NOT NULL, hair TEXT NOT NULL, outfit TEXT NOT NULL)');
+const readAppearance=db.prepare('SELECT color,hair,outfit FROM fly_style WHERE fly=?');
+const saveAppearance=db.prepare('INSERT OR REPLACE INTO fly_style(fly,color,hair,outfit) VALUES (?,?,?,?)');
 const identity=ownership(db);
 const googleReady=!!googleOptions();
 const row=db.prepare('SELECT body FROM state WHERE id=1').get();
@@ -61,7 +60,7 @@ function recordMotion(){
 }
 const timer=setInterval(()=>{const fresh=reading&&Date.now()-reading.at<10800000;advance(world,.25,env.night,{sleepEnabled,sun:env.sunPower*(fresh&&reading.code>=3?.55:1),rain:fresh?reading.precipitation:0,temperature:fresh?reading.temperature:undefined});recordMotion();allocateLand(world);hydroStep(world,.25,env.night,reading)},250);
 setInterval(()=>{save();refresh()},5000);
-parentPort.on('message',({id,method,token,name,session,email,code,appearance,personality,through,subject})=>{
+parentPort.on('message',({id,method,token,name,session,email,code,appearance,personality,through,subject,initialAppearance,avatarGender})=>{
  try{
  if(method==='google'){parentPort.postMessage({id,result:identity.google(subject,token)});return}
  if(method==='issue'||method==='verify'){
@@ -82,15 +81,15 @@ parentPort.on('message',({id,method,token,name,session,email,code,appearance,per
  }
  if(method==='appearance'){
    if(!ownsAppearance(fly)){parentPort.postMessage({id,result:null});return}
-   const previous=readAppearance.get(fly.id)??{color:'classic',portrait:null};
+   const previous=readAppearance.get(fly.id)??defaultAppearance;
    const updated={...previous,...appearance};
-   if(appearance)saveAppearance.run(fly.id,updated.color,updated.portrait);
-   parentPort.postMessage({id,result:{color:updated.color,portrait:updated.portrait?'data:image/png;base64,'+updated.portrait:null}});return;
+   if(appearance)saveAppearance.run(fly.id,updated.color,updated.hair,updated.outfit);
+   parentPort.postMessage({id,result:updated});return;
  }
  if(method==='register'&&(!fly||!fly.health)){
    if(world.flies.filter(f=>f.health>0).length>=world.limit)throw Error('Town is at capacity');
-   fly=createFly(name);fly.privateOwner=true;applyPersonality(fly,personality);recordDiary(fly,'arrival','Arrived in Crumb Corner');world.flies.push(fly);
-   try{save(()=>{if(owner)db.prepare('INSERT OR IGNORE INTO memorial VALUES(?,?)').run(token,owner.fly);db.prepare('INSERT OR REPLACE INTO owners VALUES(?,?)').run(token,fly.id)})}
+   fly=createFly(name);fly.privateOwner=true;applyPersonality(fly,personality);if(avatarGender)fly.avatarGender=avatarGender;recordDiary(fly,'arrival','Arrived in Crumb Corner');world.flies.push(fly);
+   try{save(()=>{if(owner)db.prepare('INSERT OR IGNORE INTO memorial VALUES(?,?)').run(token,owner.fly);db.prepare('INSERT OR REPLACE INTO owners VALUES(?,?)').run(token,fly.id);if(initialAppearance)saveAppearance.run(fly.id,initialAppearance.color,initialAppearance.hair,initialAppearance.outfit)})}
    catch(error){world.flies.pop();throw error}
  }
  const manager=world.flies.find(f=>f.id===world.cafe?.manager);
@@ -99,7 +98,7 @@ parentPort.on('message',({id,method,token,name,session,email,code,appearance,per
  const regions=(world.regions??[]).map(({name,x,z,stock,members})=>({name,x,z,stock,population:members.length}));
  const result={regions,standouts:todaysStandouts(world),verified:!!account,authProvider:googleReady?'google':'none',emailEnabled:!!process.env.BRAINFLY_MAIL_KEY,memorial,civilization:{...publicHistory,now:observe(world)},pip,ownLiving:fly?.health>0?1:0,projects:(world.projects??[]).map(({builder,...plot})=>plot),powerReceipts:world.powerReceipts??0,started:world.started,tick:world.ticks,population:world.flies.filter(f=>f.health>0).length,
    cafe:world.cafe&&{...world.cafe,neurons:manager?.neurons??world.cafe.neurons,manager:undefined,order:world.cafe.order&&{stage:world.cafe.order.stage,elapsed:world.cafe.order.elapsed}},council:{...world.council,deeds:(world.council.deeds??[]).map(({owner,...d})=>d),request:undefined},births:world.births,deaths:world.deaths,houses:world.houses,streetWh:world.streetWh,hydro:world.hydro,environment:{...env,weather:reading},
-   fly:fly?{color:readColor.get(fly.id)?.color??'classic',personality:fly.personality??null,relationships:Object.entries(fly.trust??{}).map(([id,trust])=>({name:world.flies.find(f=>f.id===id)?.name??'Former resident',trust})).sort((a,b)=>Math.abs(b.trust)-Math.abs(a.trust)).slice(0,12),decisions:fly.decisions??[],region:fly.region,illness:fly.illness??0,thirst:fly.thirst??.15,stage:fly.stage??'adult',rewards:fly.rewards??[],parents:world.flies.filter(f=>fly.parents.includes(f.id)).map(f=>f.name),payments:payments.all(fly.id,fly.id).map(p=>({tick:p.tick,purpose:p.purpose,amount:p.source===fly.id?-p.amount:p.amount})),thought:fly.thought,car:!!fly.car,wantsCar:fly.wantsCar,reward:fly.reward??0,wallet:fly.wallet??0,jobsDone:fly.jobsDone??0,samples:motion.get(fly.id),sampleTime:Date.now(),name:fly.name,x:fly.x,z:fly.z,y:fly.y,yaw:fly.yaw,movement:fly.movement,action:fly.action,age:fly.age,
+   fly:fly?{appearance:readAppearance.get(fly.id)??defaultAppearance,avatarGender:fly.avatarGender??null,personality:fly.personality??null,relationships:Object.entries(fly.trust??{}).map(([id,trust])=>({name:world.flies.find(f=>f.id===id)?.name??'Former resident',trust})).sort((a,b)=>Math.abs(b.trust)-Math.abs(a.trust)).slice(0,12),decisions:fly.decisions??[],region:fly.region,illness:fly.illness??0,thirst:fly.thirst??.15,stage:fly.stage??'adult',rewards:fly.rewards??[],parents:world.flies.filter(f=>fly.parents.includes(f.id)).map(f=>f.name),payments:payments.all(fly.id,fly.id).map(p=>({tick:p.tick,purpose:p.purpose,amount:p.source===fly.id?-p.amount:p.amount})),thought:fly.thought,car:!!fly.car,wantsCar:fly.wantsCar,reward:fly.reward??0,wallet:fly.wallet??0,jobsDone:fly.jobsDone??0,samples:motion.get(fly.id),sampleTime:Date.now(),name:fly.name,x:fly.x,z:fly.z,y:fly.y,yaw:fly.yaw,movement:fly.movement,action:fly.action,age:fly.age,
    goal:fly.goal?.site!==undefined?sites[fly.goal.site][2]:null,warmth:fly.warmth??.55,vitamins:fly.vitamins??.65,health:fly.health,energy:fly.energy,hunger:fly.hunger,generation:fly.generation,traits:fly.traits,memory:fly.memory.slice(-8),
    neurons:fly.neurons,cellIds:anatomy.cells}:null};
  parentPort.postMessage({id,result});

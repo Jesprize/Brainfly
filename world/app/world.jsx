@@ -12,9 +12,10 @@ import Forest from './Forest';
 import {sites as lots,hall} from '../ecosystem/sites.mjs';
 import Civilization from './Civilization';
 import FlyDiary from './FlyDiary';
+import {defaultAppearance} from '../ecosystem/appearance.mjs';
 import {personalities} from '../ecosystem/personality.mjs';
 import {terrainBounds} from '../ecosystem/residential.mjs';
-import {graphics,Profile,Settings,useObservatoryPreferences} from './ObservatoryPreferences';
+import {graphics,Profile,Settings,StyleFields,useObservatoryPreferences} from './ObservatoryPreferences';
 import Inspector from './Inspector';
 function weatherText(w){
  if(!w || Date.now()-w.at>3*3600000)return 'Weather unavailable';
@@ -145,6 +146,7 @@ export default function World(){
  const [preferences,updatePreferences,resetPreferences]=useObservatoryPreferences();
  const quality=graphics[preferences.quality];
  const [draftName,setDraftName]=useState(''),[personality,setPersonality]=useState('curious');
+ const [appearance,setAppearance]=useState(defaultAppearance),[avatarGender,setAvatarGender]=useState('');
  const [world,setWorld]=useState(null),[error,setError]=useState(''),[authError,setAuthError]=useState(''),[busy,setBusy]=useState(false);
  const [revision,revise]=useState(0),[focus,setFocus]=useState(null),[roofs,setRoofs]=useState({}),[selected,select]=useState(null);
  useEffect(()=>{
@@ -172,6 +174,7 @@ export default function World(){
      try{sessionStorage.setItem('brainfly-claim-draft',JSON.stringify({name:draftName,personality}))}catch{}
      window.location.assign('/api/google/start');return;
    }
+   if(!avatarGender)return;
    setBusy(true);
    try{
      if(world.emailEnabled&&!world.verified){
@@ -180,7 +183,7 @@ export default function World(){
        await send();const code=window.prompt('Enter the code from your email');if(!code)return;await send(code);
      }
      const name=draftName.trim();
-     const r=await fetch('/api/ecosystem',{method:'POST',headers:{'x-brainfly-register':'1','x-fly-name':encodeURIComponent(name.trim().slice(0,36)),'x-fly-personality':personality}});const body=await r.json();if(!r.ok)throw Error(body.error);setWorld(body);select('fly');setFocus([body.fly.x,body.fly.z])}
+     const r=await fetch('/api/ecosystem',{method:'POST',headers:{'x-brainfly-register':'1','x-fly-name':encodeURIComponent(name.trim().slice(0,36)),'x-fly-personality':personality,'x-fly-gender':avatarGender,'x-fly-color':appearance.color,'x-fly-hair':appearance.hair,'x-fly-outfit':appearance.outfit}});const body=await r.json();if(!r.ok)throw Error(body.error);setWorld(body);select('fly');setFocus([body.fly.x,body.fly.z])}
    catch(e){setError(e.message)}finally{setBusy(false)}
  }
  const env=world?.environment,night=!!env?.night,age=world?Math.max(0,Math.floor((Date.now()-world.started)/1000)):0;
@@ -213,7 +216,14 @@ export default function World(){
  <label htmlFor="fly-personality">Personality</label><select id="fly-personality" value={personality} onChange={e=>setPersonality(e.target.value)}>
  {Object.entries(personalities).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select>
  <p>Personality nudges choices. Your fly still decides what to do.</p>
- <button className="panel-action" disabled={busy||!ownershipReady||!draftName.trim()}>{world?.verified?'Release my fly':'Continue with Google'}</button><button type="button" className="panel-action" onClick={()=>select(null)}>Just watch</button>
+ {world?.verified&&<>
+ <label htmlFor="fly-gender">Fly character</label>
+ <select id="fly-gender" required value={avatarGender} onChange={e=>setAvatarGender(e.target.value)}>
+ <option value="" disabled>Choose your fly character</option><option value="male">Male fly</option><option value="female">Female fly</option>
+ </select>
+ <StyleFields appearance={appearance} disabled={busy} onChange={(key,value)=>setAppearance(old=>({...old,[key]:value}))}/>
+ </>}
+ <button className="panel-action" disabled={busy||!ownershipReady||!draftName.trim()||(world?.verified&&!avatarGender)}>{world?.verified?'Release my fly':'Continue with Google'}</button><button type="button" className="panel-action" onClick={()=>select(null)}>Just watch</button>
  </form></aside>}
  {selected==='settings'&&<Settings preferences={preferences} update={updatePreferences} reset={resetPreferences} close={()=>select(null)}/>}
  {selected==='profile'&&<Profile world={world} ownershipReady={ownershipReady} busy={busy} inspect={inspectFly} claim={()=>select('claim')} diary={()=>select('diary')} settings={()=>select('settings')} close={()=>select(null)}/>}

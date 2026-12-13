@@ -7,5 +7,5 @@
 .observatory-menu{display:flex;flex:none;gap:6px}.observatory-menu button,.observatory-panel select,.panel-action{font:inherit;color:inherit;background:#e3e9d9;border:1px solid #b3c0a5;border-radius:7px;padding:6px 8px;cursor:pointer}
 .observatory-panel label{font-weight:650;display:block;margin-top:14px}.observatory-panel select{margin-top:6px;width:100%}.observatory-panel .check{display:flex;gap:8px;align-items:center}.observatory-panel .check input{width:auto;margin:0}.panel-action{margin:5px 7px 0 0}
 @media(max-width:600px){header div{font-size:10px;text-align:center}.observatory-menu button{font-size:11px;padding:5px}}
-.fly-portrait{display:block;object-fit:cover;border:1px solid #b3c0a5;border-radius:12px}.observatory-panel input[type=file]{margin-top:6px}
 .observatory-panel li{margin-bottom:8px}.observatory-panel time{display:block;color:#587264;font-size:11px}
+.fly-style-preview{display:block;width:112px;height:auto;margin:10px auto 0;border-radius:12px;background:#e9eddd}
