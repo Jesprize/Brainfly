@@ -146,10 +146,11 @@ export default function World(){
    catch(e){setError(e.message)}finally{setBusy(false)}
  }
  const env=world?.environment,night=!!env?.night,age=world?Math.max(0,Math.floor((Date.now()-world.started)/1000)):0;
+ const ownershipReady=world?.authProvider==='supabase-google';
  const city=()=>{setFocus(null);select(null);revise(value=>value+1)};
  const inspectFly=()=>{select('fly');setFocus([world.fly.x,world.fly.z]);revise(n=>n+1)};
  const toggle=i=>{const opened=!roofs[i];setRoofs(old=>({...old,[i]:opened}));select(opened?i:null);setFocus(opened?lots[i]:null)};
- return <main><header><strong>BrainFly<span> / Observatory</span></strong><div>Your registered flies · {world?.ownLiving??"…"}　·　{Math.floor(age/60)}m {age%60}s</div></header>
+ return <main><header><strong>BrainFly<span> / Observatory</span> <em className="beta-tag">BETA</em></strong><div>Your registered flies · {world?.ownLiving??"…"}　·　{Math.floor(age/60)}m {age%60}s</div></header>
  <section className="scene"><div className="heading"><small>FIELD OBSERVATORY</small><h1>Crumb Corner</h1><span>{env?env.clock+' IST · '+env.season+' · '+weatherText(env.weather):'Connecting to New Delhi time'}</span></div>
  <Canvas dpr={[1,1.5]} camera={{position:[17,19,23],fov:38,near:.04,far:350}} gl={{antialias:true,powerPreference:'low-power'}} fallback={<p>Enable WebGL to explore the town.</p>}>
  <color attach="background" args={[night?'#505d79':env?.weather?.code>=45?'#b7c2c1':'#dfebdf']}/><DelhiSky env={env}/><Landscape night={night} winter={env?.season==='Winter'}/>
@@ -169,7 +170,7 @@ export default function World(){
  {selected==='thoughts'&&world&&<aside className="inspector"><button className="dismiss" aria-label="Close thoughts" onClick={()=>select(null)}>×</button><small>LIVE DECISIONS</small><h2>Fly thoughts</h2>{[world.fly,world.pip].filter(f=>f?.health>0).map(f=><section key={f.name}><h3>{f.name}</h3>{f.thought?<><strong>{f.thought.action}</strong><p>{f.thought.reason}</p><p>Choices by decision score</p>{f.thought.choices.map(c=><div key={c.action}>{c.action} · {c.score.toFixed(2)}</div>)}</>:<p>Waiting for a decision.</p>}</section>)}<h3>Mayor</h3><p>{world.council.activity}</p><p>Town projects built · {world.projects.length}</p></aside>}
  {selected==='civilization'&&world?.civilization&&<Civilization data={world.civilization} close={()=>select(null)}/>}
  <Inspector dam={selected==='dam'} world={world} house={typeof selected==='number'?{index:selected,lot:lots[selected]}:null} fly={selected==='fly'?world?.fly:null} close={()=>select(null)}/>
- <div className="toolbar"><button onClick={()=>select("civilization")}>Civilization</button><button onClick={()=>select("thoughts")}>Live thoughts</button>{error&&<span role="status">{error}</span>}{world&&!world.fly?.health?<button disabled={busy} onClick={register}>Register my fly</button>:world?.fly&&<button onClick={inspectFly}>My fly</button>}
+ <div className="toolbar"><button onClick={()=>select("civilization")}>Civilization</button><button onClick={()=>select("thoughts")}>Live thoughts</button>{error&&<span role="status">{error}</span>}{world&&!world.fly?.health?<button disabled={busy||!ownershipReady} title={ownershipReady?'Sign in with Google to claim one fly':'Google sign-in is not configured yet'} onClick={register}>{ownershipReady?'Make my fly':'Spectator beta · fly claiming soon'}</button>:world?.fly&&<button onClick={inspectFly}>My fly</button>}
  {typeof selected==='number'&&roofs[selected]&&<button onClick={()=>toggle(selected)}>Replace roof</button>}
  <button onClick={()=>{select('dam');setFocus(damSite)}}>River dam</button><button onClick={()=>{setRoofs(r=>({...r,0:true}));select(0);setFocus(lots[0])}}>Crumb Café</button><button onClick={()=>{const i=hall;setRoofs(r=>({...r,[i]:true}));select(i);setFocus(lots[i])}}>Mayor’s Hall</button><button onClick={city}>City view</button></div></section>
  <footer>Drag to orbit · Right-drag or two fingers to pan · Scroll or pinch to zoom · Tap a building to lift its roof</footer></main>

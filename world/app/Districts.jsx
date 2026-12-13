@@ -10,9 +10,18 @@ function put(shape,x,y,z,w,h,d,color,turn=0){
 function strip(x,z,endX,endZ,width,y,height,color){
   put('box',(x+endX)/2,y,(z+endZ)/2,width,height,Math.hypot(endX-x,endZ-z)+.12,color,Math.atan2(endX-x,endZ-z));
 }
-const trail='#e6c798',water='#77bfc1',timber='#ac795a';
+const asphalt='#596567',lane='#f3df9e',water='#77bfc1',timber='#ac795a';
 function path(points,width=1){
-  points.slice(1).forEach(([x,z],i)=>strip(...points[i],x,z,width,.085,.045,trail));
+  points.slice(1).forEach(([x,z],i)=>{
+    const [sx,sz]=points[i],length=Math.hypot(x-sx,z-sz),ux=(x-sx)/length,uz=(z-sz)/length;
+    strip(sx,sz,x,z,width,.08,.06,asphalt);
+    // Dashed center lines make every town road read as paved, while preserving
+    // the existing instanced geometry and leaving crossings visually clear.
+    for(let d=1.2;d<length-.35;d+=2.1){
+      const dash=Math.min(.82,length-.35-d),cx=sx+ux*(d+dash/2),cz=sz+uz*(d+dash/2);
+      strip(cx-ux*dash/2,cz-uz*dash/2,cx+ux*dash/2,cz+uz*dash/2,.085,.145,.025,lane);
+    }
+  });
 }
 function bench(x,z){
   put('box',x,.42,z,1.15,.14,.42,timber);
@@ -31,7 +40,9 @@ function flowers(x,z,count){
 }
 // Western woods and a meandering river set the boundary of the cultivated land.
 const riverX=z=>-17+1.85*Math.sin(z*.21);
-for(let z=-26;z<12;z+=1){
+// Keep the river tied to the full town footprint so future land grants can
+// extend the same corridor without introducing a second water system.
+for(let z=-30;z<22;z+=1){
   strip(riverX(z),z,riverX(z+1),z+1,3.1,.061,.035,water);
 
 }
