@@ -1,4 +1,6 @@
 import next from 'next';
+import {googleOptions,beginGoogle,finishGoogle,clearGoogle,loginCookie} from './ecosystem/google.mjs';
+import {parseAppearance} from './ecosystem/appearance.mjs';
 import {createServer} from 'node:http';
 import {Worker} from 'node:worker_threads';
 import {randomBytes,createHash} from 'node:crypto';
@@ -15,14 +17,65 @@ const requestWorker=(method,token,name,extra={})=>new Promise((resolve,reject)=>
 });
 const handle=app.getRequestHandler();
 const emailAttempts=new Map();
+const google=googleOptions();
 const server=createServer(async(req,res)=>{
  const path=req.url?.split('?')[0];
- if(!['/api/ecosystem','/api/email'].includes(path))return handle(req,res);
+ if(!['/api/ecosystem','/api/email','/api/appearance','/api/diary','/api/google/start','/api/google/callback'].includes(path))return handle(req,res);
  res.setHeader('Cache-Control','private, no-store');res.setHeader('Content-Type','application/json');
  try{
  let token=/\bbf_owner=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];
  const sessionCookie=/\bbf_session=([a-f0-9]{64})(?:;|$)/.exec(req.headers.cookie||'')?.[1];
  const session=sessionCookie?createHash('sha256').update(sessionCookie).digest('hex'):null;
+ if(path==='/api/google/start'||path==='/api/google/callback'){
+   if(!google||req.method!=='GET'){res.writeHead(404).end();return}
+   if(path.endsWith('/start')){
+     const started=beginGoogle(google);
+     res.writeHead(302,{Location:started.location,'Set-Cookie':started.cookie,'Referrer-Policy':'no-referrer'}).end();return;
+   }
+   try{
+     const query=new URL(req.url,google.redirect).searchParams;
+     const subject=await finishGoogle(google,query,req.headers.cookie);
+     const key=token?createHash('sha256').update(token).digest('hex'):null;
+     const session=await requestWorker('google',key,null,{subject});
+     res.writeHead(302,{Location:'/?flyLogin=ok','Set-Cookie':[clearGoogle(google),loginCookie(session,google.secure)],'Referrer-Policy':'no-referrer'}).end();
+   }catch{
+     res.writeHead(302,{Location:'/?flyLogin=error','Set-Cookie':clearGoogle(google),'Referrer-Policy':'no-referrer'}).end();
+   }
+   return;
+ }
+ if(path==='/api/diary'){
+   if(req.headers['x-brainfly-diary']!=='1'){res.writeHead(403).end();return}
+   if(!['GET','POST'].includes(req.method)){res.writeHead(405).end();return}
+   const key=token?createHash('sha256').update(token).digest('hex'):null;
+   if(!key&&!session){res.writeHead(401).end(JSON.stringify({error:'Your fly’s diary is private'}));return}
+   let through;
+   if(req.method==='POST'){
+     const raw=req.headers['x-brainfly-through'];
+     if(typeof raw!=='string'||!/^[0-9]{1,14}$/.test(raw)){res.writeHead(400).end(JSON.stringify({error:'Invalid diary position'}));return}
+     through=Number(raw);
+   }
+   const result=await requestWorker('diary',key,null,{session,through});
+   if(!result){res.writeHead(403).end(JSON.stringify({error:'This session does not own a fly'}));return}
+   res.end(JSON.stringify(result));return;
+ }
+ if(path==='/api/appearance'){
+   if(req.headers['x-brainfly-appearance']!=='1'){res.writeHead(403).end();return}
+   if(!['POST','GET'].includes(req.method)){res.writeHead(405).end();return}
+   const key=token?createHash('sha256').update(token).digest('hex'):null;
+   if(!key&&!session){res.writeHead(401).end(JSON.stringify({error:'Sign in to edit your fly'}));return}
+   let appearance;
+   if(req.method==='POST'){
+     try{
+       if(!req.headers['content-type']?.startsWith('application/json'))throw Error('Send JSON');
+       let raw='',size=0;
+       for await(const chunk of req){size+=chunk.length;if(size>211000)throw Error('Picture is too large');raw+=chunk}
+       appearance=parseAppearance(JSON.parse(raw));
+     }catch(error){res.writeHead(400).end(JSON.stringify({error:error.message}));return}
+   }
+   const result=await requestWorker('appearance',key,null,{session,appearance});
+   if(!result){res.writeHead(403).end(JSON.stringify({error:'No fly belongs to this session'}));return}
+   res.end(JSON.stringify(result));return;
+ }
  if(path==='/api/email'){
    if(req.method!=='POST'||req.headers['x-brainfly-register']!=='1'){res.writeHead(403).end();return}
    if(!process.env.BRAINFLY_MAIL_KEY||!process.env.BRAINFLY_MAIL_FROM)throw Error('Email delivery is unconfigured');
@@ -53,7 +106,7 @@ const server=createServer(async(req,res)=>{
  const key=token?createHash('sha256').update(token).digest('hex'):null;
  const requested=req.headers['x-fly-name'];
  const name=requested?decodeURIComponent(requested).trim().slice(0,36):'Resident '+(key?.slice(0,5)??'');
- const result=await requestWorker(registering?'register':'read',key,name||'Resident',{session});
+ const result=await requestWorker(registering?'register':'read',key,name||'Resident',{session,personality:req.headers['x-fly-personality']});
  if(registering)res.setHeader('Set-Cookie','bf_owner='+token+'; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000'+(req.headers['x-forwarded-proto']==='https'?'; Secure':''));
  res.end(JSON.stringify(result));
  }catch(error){res.writeHead(503).end(JSON.stringify({error:error.message}))}

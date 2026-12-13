@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node scripts/check-navigation.mjs && node scripts/check-integrity.mjs",
+    "test": "node scripts/check-navigation.mjs && node scripts/check-integrity.mjs && node scripts/check-diary.mjs",
     "dev": "NODE_USE_ENV_PROXY=1 node server.mjs --dev",
     "build": "next build --webpack",
     "start": "node server.mjs",

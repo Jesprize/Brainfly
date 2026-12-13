@@ -1,6 +1,8 @@
 'use client';
 import {useLayoutEffect,useRef} from 'react';
 import {Object3D,Color} from 'three';
+import {boulevard} from '../ecosystem/sites.mjs';
+import {residentialLanes,residentialPlots} from '../ecosystem/residential.mjs';
 
 // Repeated scenery shares a draw call for each primitive.
 const batches={box:[],stone:[],round:[],cone:[]};
@@ -12,8 +14,12 @@ function strip(x,z,endX,endZ,width,y,height,color){
 }
 const asphalt='#596567',lane='#f3df9e',water='#77bfc1',timber='#ac795a';
 function path(points,width=1){
+  // Fill bends with the same surface so rotated sections cannot leave triangular seams.
+  for(const [x,z] of points.slice(1,-1))put('round',x,.08,z,width/2,.06,width/2,asphalt);
   points.slice(1).forEach(([x,z],i)=>{
-    const [sx,sz]=points[i],length=Math.hypot(x-sx,z-sz),ux=(x-sx)/length,uz=(z-sz)/length;
+    const [sx,sz]=points[i],length=Math.hypot(x-sx,z-sz);
+    if(!length)return;
+    const ux=(x-sx)/length,uz=(z-sz)/length;
     strip(sx,sz,x,z,width,.08,.06,asphalt);
     // Dashed center lines make every town road read as paved, while preserving
     // the existing instanced geometry and leaving crossings visually clear.
@@ -97,7 +103,12 @@ for(let i=0;i<3;i++){
 for(const [x,z] of [[-8,-2],[8,6],[1,-11],[12,-16]])flowers(x,z,18);
 path([[0,0],[0,-9],[14,-9]],1.65);
 path([[0,0],[-9,0],[-10,-4],[-10,-9],[0,-9]],1.2);
-path([[14,6],[12,9],[4,9],[0,6]],1.2);
+path([[14,6],[12,9]],1.2);
+path([[4,9],[0,6],[0,2.25]],1.2);
+path([[boulevard.west,boulevard.z],[boulevard.east,boulevard.z]],boulevard.width);
+for(const x of [4,12])strip(x,9,x,10.75,1.15,.08,.06,asphalt);
+put('round',12,.08,9,boulevard.width/2,.06,boulevard.width/2,asphalt);
+put('round',4,.08,9,boulevard.width/2,.06,boulevard.width/2,asphalt);
 // The orchard mill marks the upper end of the farm lane.
 put('round',2.5,1.45,-23,1.06,2.85,1.06,'#e7cc9f');
 put('cone',2.5,3.38,-23,1.38,1.25,1.38,'#b57e69');
@@ -108,6 +119,19 @@ path([[-5,-9.6],[-5,-9]],.85);
 path([[6,-10.8],[6,-9]],.85);
 path([[11,-10.9],[11,-9]],.85);
 path([[11,4],[11,6.45]],.85);
+// Keep the existing town intact, then join its east road to two quiet residential lanes.
+const {entryX,innerX,entryZ,northZ,southZ}=residentialLanes;
+path([[20,entryZ],[entryX,entryZ],[entryX,southZ],[entryX,northZ],[innerX,northZ],[innerX,southZ],[entryX,southZ]],1.2);
+for(const {x,z} of residentialPlots){
+ const laneZ=z<0?northZ:southZ;
+ put('box',x,.044,z,3.35,.03,2.3,'#a8ba85');
+ for(const dx of [-1.62,1.62])for(const dz of [-1.05,1.05])
+   put('box',x+dx,.14,z+dz,.1,.22,.1,'#d4c098');
+ strip(x,z+Math.sign(laneZ-z)*1.1,x,laneZ,.38,.062,.025,'#d9c7a4');
+}
+for(const x of [39,47.4,55.8,64.2]){
+ bench(x,-1);flowers(x,-.3,8);
+}
 function Batch({shape,items}){
  const ref=useRef(null);
  useLayoutEffect(()=>{

@@ -28,5 +28,21 @@ export function ownership(db){
    }catch(error){db.exec('ROLLBACK');throw error}
    return session;
  }
- return {issue,verify,resolve:digest=>db.prepare('SELECT owner FROM sessions WHERE digest=? AND expires>?').get(digest,Date.now())?.owner};
+ function google(subject,legacy){
+   const account='google:'+subject;
+   const existing=db.prepare('SELECT owner FROM accounts WHERE email=?').get(account);
+   const claimed=legacy&&db.prepare('SELECT 1 FROM accounts WHERE owner=?').get(legacy);
+   const priorFly=legacy&&db.prepare('SELECT 1 FROM owners WHERE token=?').get(legacy);
+   const owner=existing?.owner??((legacy&&!claimed&&priorFly)?legacy:randomBytes(32).toString('hex'));
+   const session=randomBytes(32).toString('hex');
+   db.exec('BEGIN');
+   try{
+     db.prepare('INSERT OR IGNORE INTO accounts VALUES(?,?)').run(account,owner);
+     db.prepare('DELETE FROM sessions WHERE expires<?').run(Date.now());
+     db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(hash(session).toString('hex'),owner,Date.now()+30*86400000);
+     db.exec('COMMIT');
+   }catch(error){db.exec('ROLLBACK');throw error}
+   return session;
+ }
+ return {issue,verify,google,resolve:digest=>db.prepare('SELECT owner FROM sessions WHERE digest=? AND expires>?').get(digest,Date.now())?.owner};
 }

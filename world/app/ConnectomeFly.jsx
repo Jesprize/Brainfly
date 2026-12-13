@@ -1,9 +1,11 @@
 'use client';
+import {flyColors} from '../ecosystem/appearance.mjs';
 import {useRef,useLayoutEffect} from 'react';
 import {useFrame} from '@react-three/fiber';
 import {clear} from '../ecosystem/clearance.mjs';
 import {Html} from '@react-three/drei';
 export default function ConnectomeFly({fly,inspect,hideLabel=false}){
+ const palette=flyColors[fly.color]??flyColors.classic;
  const body=useRef(),leftWing=useRef(),rightWing=useRef();
  const clock=useRef(null);
  useLayoutEffect(()=>{
@@ -37,7 +39,7 @@ export default function ConnectomeFly({fly,inspect,hideLabel=false}){
  {[-1,1].map((side,i)=><group key={side} ref={node=>{legs.current[i]=node}} position={[side*.09,-.07,0]}>
  <mesh position={[0,-.065,0]}><boxGeometry args={[.033,.14,.036]}/><meshLambertMaterial color="#463d35"/></mesh>
  <mesh position={[0,-.14,.037]}><boxGeometry args={[.055,.035,.11]}/><meshLambertMaterial color="#594533"/></mesh></group>)}
- <mesh scale={[.16,.15,.31]}><icosahedronGeometry args={[1,1]}/><meshLambertMaterial color="#735037"/></mesh>
- {[-1,1].map(side=><group key={side}><mesh ref={side<0?leftWing:rightWing} position={[side*.19,.13,-.04]} scale={[.21,.035,.27]}><icosahedronGeometry args={[1,0]}/><meshLambertMaterial color="#d4ebed"/></mesh><mesh position={[side*.09,.05,.2]}><sphereGeometry args={[.09,7,5]}/><meshLambertMaterial color="#ab493a"/></mesh></group>)}
+ <mesh scale={[.16,.15,.31]}><icosahedronGeometry args={[1,1]}/><meshLambertMaterial color={palette.body}/></mesh>
+ {[-1,1].map(side=><group key={side}><mesh ref={side<0?leftWing:rightWing} position={[side*.19,.13,-.04]} scale={[.21,.035,.27]}><icosahedronGeometry args={[1,0]}/><meshLambertMaterial color={palette.wings}/></mesh><mesh position={[side*.09,.05,.2]}><sphereGeometry args={[.09,7,5]}/><meshLambertMaterial color="#ab493a"/></mesh></group>)}
  {!hideLabel&&<Html position={[0,.52,0]} center zIndexRange={[9,8]}><button className="place" onClick={inspect}>{fly.name}</button></Html>}</group>;
 }

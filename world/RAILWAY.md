@@ -37,3 +37,15 @@ by Git.
 The local pre-deployment backup is stored at
 `data/backups/railway-beta-20261213/ecosystem.sqlite` and passed SQLite
 integrity validation before deployment preparation.
+
+### Google sign-in and fly diaries
+Set BRAINFLY_GOOGLE_CLIENT_ID, BRAINFLY_GOOGLE_CLIENT_SECRET, and
+BRAINFLY_GOOGLE_REDIRECT_URI in a review environment first. Register the redirect
+URI exactly as https://YOUR-REVIEW-DOMAIN/api/google/callback in Google Cloud.
+Without those variables, the public site remains a spectator beta. Do not commit
+credentials. Sign-in uses Google's stable account ID and stores a local session.
+Existing email-only accounts are not automatically merged with Google accounts.
+Use an isolated SQLite volume for preview testing, never the production volume.
+Verify Google sign-in/recovery in two browsers before enabling ownership publicly.
+Private diary entries are recorded from actual fly events after this update;
+older undated simulation memories are not given invented dates.

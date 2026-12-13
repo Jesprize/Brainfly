@@ -1,3 +1,5 @@
+import {recordStandout} from './standouts.mjs';
+import {recordDiary} from './diary.mjs';
 import {settlementGoal,relocate} from './regions.mjs';
 import {develop} from './development.mjs';
 import {treasury,transfer} from './finance.mjs';
@@ -7,7 +9,7 @@ import {randomUUID} from 'node:crypto';
 import {anatomy,neuralStep} from './neural.mjs';
 import {propose,construct} from './projects.mjs';
 import {counterVisit} from './visits.mjs';
-import {sites,hall,hospital,showroom,boulevard,carPrice} from './sites.mjs';
+import {sites,hall,hallEntrance,hospital,showroom,boulevard,carPrice} from './sites.mjs';
 const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const random=(a,b)=>a+Math.random()*(b-a);
@@ -28,6 +30,7 @@ export function createWorld(){
 function memory(f,kind,text){
  const prior=f.memory.findLast(m=>m.text===text);
  if(prior&&f.age-prior.age<15)return;
+ recordDiary(f,kind,text);
  f.memory.push({age:f.age,kind,text,x:f.x,z:f.z});if(f.memory.length>50)f.memory.shift();
 }
 function reinforce(f,reward){
@@ -92,7 +95,7 @@ function choose(f,near,world,night,sleepEnabled=true){
  else if(action==='Build')f.goal=plan;
  else if(action==='Clinic')f.goal=destination(hospital);
  else if(action==='Buy car')f.goal=destination(showroom);
- else if(action==='Request land')f.goal=destination(hall);
+ else if(action==='Request land')f.goal={...destination(hall),...hallEntrance};
  else if(action==='Manage café')f.goal={...destination(0),x:sites[0][0]+.5,z:sites[0][1]-.5};
  else if(action==='Work'){
    const site=world.cafe.ingredients<12&&world.harvest>=1?1:2;
@@ -199,11 +202,11 @@ export function advance(world,dt,night,climate={}){
        if(!f.cargo&&region.stock>=1){region.stock--;f.cargo=1;f.goal=null}
        else if(f.cargo&&site===0&&cafe.ingredients<16&&transfer(world,cafe,f,1,'Regional fruit delivery')){cafe.ingredients++;f.cargo=0;f.goal=null}
      }else if(f.action==='Drink'){const sip=Math.min(world.water,.04*dt,f.thirst);world.water-=sip;f.thirst-=sip;f.movement='Drinking'}else if(f.action==='Build'){
-       if(construct(f,world)){memory(f,'craft','Built '+(f.goal.garden?'a fruit garden':'a resting bench'));reinforce(f,.35)}
+       if(construct(f,world)){const text='Built '+(f.goal.garden?'a fruit garden':'a resting bench');memory(f,'craft',text);recordStandout(world,f,'craft',text);reinforce(f,.35)}
        f.goal=null;
      }else if(f.action==='Clinic'){f.health=clamp(f.health+dt*.025);f.movement='Receiving care';}
      else if(f.action==='Buy car'&&!f.car&&f.wallet>=carPrice){transfer(world,f,treasury(world),carPrice,'Vehicle purchase');f.car=true;(world.events??=[]).push({tick:world.ticks,type:"Vehicle sale",detail:"600 coins transferred"});reinforce(f,.85);memory(f,'purchase','Bought a car for 600 coins');f.goal=null}
-     else if(f.action==='Request land'&&world.council&&living.length>world.council.capacity){world.council.request=f.id;memory(f,'land','Asked the mayor for space because shelters were full')}
+     else if(f.action==='Request land'&&world.council&&living.length>world.council.capacity){world.council.request=f.id;memory(f,'land','Asked the mayor for space because shelters were full');recordStandout(world,f,'land','Reported a housing shortage to the mayor')}
      else if(f.action==='Manage café'){
        f.movement=cafe.activity;
        if(f.hunger>.6&&h.stock>=1){h.stock--;f.hunger-=.4}
